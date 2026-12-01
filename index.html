@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RESONANCE BLADE — ビート同期・パリィ特化2Dボスラッシュ</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top-right quick pause / offset button during gameplay -->
+    <button id="hudPauseBtn" class="hud-btn hidden" title="ポーズ / オフセット設定 (Esc / P)">
+      <span>PAUSE / OFFSET [ESC]</span>
+    </button>
+
+    <!-- TITLE OVERLAY -->
+    <div id="titleOverlay" class="overlay active">
+      <div class="panel title-panel">
+        <div class="subtitle-tag">BEAT-SYNCED PARRY BOSS RUSH // BPM 128</div>
+        <h1 class="game-title">RESONANCE<span>BLADE</span></h1>
+        <p class="tagline">音を聴き、閃光を弾き、体幹を砕け。</p>
+
+        <div class="controls-grid">
+          <div class="control-card cyan">
+            <div class="keys"><kbd>J</kbd> / <kbd>Space</kbd></div>
+            <div class="act-name">パリィ (PARRY)</div>
+            <div class="act-desc">シアン・オレンジ攻撃を拍に合わせて弾く<br><small>JUST ±55ms / GUARD ±110ms</small></div>
+          </div>
+          <div class="control-card crimson">
+            <div class="keys"><kbd>K</kbd> / <kbd>Shift</kbd></div>
+            <div class="act-name">ステップ回避 (DODGE)</div>
+            <div class="act-desc">赤色【危】ガード不能攻撃を拍で回避<br><small>ジャスト回避で体幹ボーナス</small></div>
+          </div>
+          <div class="control-card gold">
+            <div class="keys"><kbd>L</kbd> / <kbd>Enter</kbd></div>
+            <div class="act-name">フィニッシュ斬撃</div>
+            <div class="act-desc">BREAK 100%時に処刑斬撃を発動<br><small>通常時は素早い牽制斬り</small></div>
+          </div>
+        </div>
+
+        <!-- Offset Calibration Box on Title Screen -->
+        <div class="offset-box">
+          <div class="offset-header">
+            <span class="offset-label">判定タイミング・オフセット調整</span>
+            <span id="titleOffsetValue" class="offset-value">0 ms</span>
+          </div>
+          <div class="offset-controls">
+            <button type="button" class="step-btn" data-offset-step="-5">-5ms</button>
+            <input type="range" id="titleOffsetSlider" min="-100" max="100" step="1" value="0" />
+            <button type="button" class="step-btn" data-offset-step="5">+5ms</button>
+            <button type="button" class="step-btn reset-btn" data-offset-reset="true">RESET</button>
+          </div>
+          <div class="offset-hint">
+            <span>← 入力が早い (−)</span>
+            <button type="button" id="tapCalibBtn" class="calib-btn">♪ テストビート再生・測定</button>
+            <span>音が遅れて聞こえる (+) →</span>
+          </div>
+          <div id="calibFeedback" class="calib-feedback hidden">
+            ビートに合わせて <kbd>J</kbd> または <kbd>Space</kbd> を4回タップしてください… <span id="calibDeltaText"></span>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="startBtn" class="primary-btn">
+            <span class="btn-main">COMBAT START</span>
+            <span class="btn-sub">PRESS ENTER OR CLICK</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="panel pause-panel">
+        <div class="subtitle-tag">SYSTEM PAUSED</div>
+        <h2 class="panel-title">PAUSE</h2>
+
+        <div class="offset-box">
+          <div class="offset-header">
+            <span class="offset-label">判定タイミング・オフセット調整</span>
+            <span id="pauseOffsetValue" class="offset-value">0 ms</span>
+          </div>
+          <div class="offset-controls">
+            <button type="button" class="step-btn" data-offset-step="-5">-5ms</button>
+            <input type="range" id="pauseOffsetSlider" min="-100" max="100" step="1" value="0" />
+            <button type="button" class="step-btn" data-offset-step="5">+5ms</button>
+            <button type="button" class="step-btn reset-btn" data-offset-reset="true">RESET</button>
+          </div>
+          <div class="offset-hint">
+            <span>← 入力が早い (−)</span>
+            <span>基準 ±0ms</span>
+            <span>音が遅れて聞こえる (+) →</span>
+          </div>
+        </div>
+
+        <div class="pause-actions">
+          <button type="button" id="resumeBtn" class="primary-btn">RESUME [ESC]</button>
+          <button type="button" id="pauseRetryBtn" class="secondary-btn">RETRY [R]</button>
+          <button type="button" id="pauseTitleBtn" class="ghost-btn">TITLE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT OVERLAY -->
+    <div id="resultOverlay" class="overlay hidden">
+      <div class="panel result-panel">
+        <div id="resultBannerTag" class="subtitle-tag">RESONANCE COMPLETE</div>
+        <h2 id="resultTitle" class="result-title">TARGET SHATTERED</h2>
+
+        <div class="result-body">
+          <div class="rank-column">
+            <div class="rank-caption">CLEAR RANK</div>
+            <div id="resultRank" class="rank-letter rank-s">S</div>
+          </div>
+
+          <div class="stats-column">
+            <div class="stat-row highlight">
+              <span class="stat-label">JUST RATE (JUST率)</span>
+              <span id="statJustRate" class="stat-val">100.0%</span>
+            </div>
+            <div class="stat-row highlight">
+              <span class="stat-label">MAX COMBO (最大コンボ)</span>
+              <span id="statMaxCombo" class="stat-val">0</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-breakdown">
+              <div class="mini-stat cyan"><span>JUST PARRY</span><strong id="statJustParry">0</strong></div>
+              <div class="mini-stat gold"><span>JUST DODGE</span><strong id="statJustDodge">0</strong></div>
+              <div class="mini-stat slate"><span>GUARD / EVADE</span><strong id="statGuard">0</strong></div>
+              <div class="mini-stat crimson"><span>MISS (被弾)</span><strong id="statMiss">0</strong></div>
+            </div>
+            <div class="stat-row subtle">
+              <span class="stat-label">REACHED PHASE / TIME</span>
+              <span id="statPhaseTime" class="stat-val">PHASE 3 // 01:12</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pause-actions result-actions">
+          <button type="button" id="retryBtn" class="primary-btn">
+            <span class="btn-main">INSTANT RETRY</span>
+            <span class="btn-sub">PRESS R / ENTER / SPACE</span>
+          </button>
+          <button type="button" id="resultTitleBtn" class="ghost-btn">BACK TO TITLE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
